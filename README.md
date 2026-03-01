@@ -63,6 +63,24 @@ MCP_SSE_ENDPOINT=/sse
 
 The `dev` script launches the MCP server over stdio with live reload for local testing (e.g. using `mcp-cli`). The `server` script launches the server in SSE mode, ideal for remote access.
 
+### Testing SSE Transport
+To test the SSE server manually from a terminal:
+
+1. **Start the server**: `npm run server`
+2. **Open the SSE stream** (in one terminal):
+   ```bash
+   curl -N http://127.0.0.1:3000/sse
+   ```
+   *The server will respond with a `data` event containing the message endpoint and a `sessionId`, e.g., `/messages?sessionId=12345`.*
+
+3. **Send a request** (in another terminal, using the `sessionId` from above):
+   ```bash
+   curl -X POST "http://127.0.0.1:3000/messages?sessionId=YOUR_SESSION_ID" \
+     -H "Content-Type: application/json" \
+     -d '{"jsonrpc": "2.0", "id": 1, "method": "ping"}'
+   ```
+   *You should see the response event appear in the first terminal's SSE stream.*
+
 ## Claude Desktop integration
 Add the provider to your Claude Desktop `~/.claude-desktop/config.json` (or the equivalent per-platform path):
 

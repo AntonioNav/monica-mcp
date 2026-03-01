@@ -31,19 +31,36 @@ async function main() {
     const app = express();
     app.use(cors());
 
-    let transport: SSEServerTransport | undefined;
+    const sessions = new Map<string, SSEServerTransport>();
 
     app.get(appConfig.sseEndpoint, async (req, res) => {
-      transport = new SSEServerTransport('/messages', res);
+      const transport = new SSEServerTransport('/messages', res);
       await server.connect(transport);
-      logger.info(`New SSE connection established at ${appConfig.sseEndpoint}`);
+
+      const sessionId = transport.sessionId;
+      sessions.set(sessionId, transport);
+
+      req.on('close', () => {
+        sessions.delete(sessionId);
+        logger.info(`SSE connection closed for session: ${sessionId}`);
+      });
+
+      logger.info(`New SSE connection established: ${sessionId}`);
     });
 
     app.post('/messages', async (req, res) => {
-      if (!transport) {
-        res.status(400).send('No active SSE connection');
+      const sessionId = req.query.sessionId as string;
+      if (!sessionId) {
+        res.status(400).send('Missing sessionId parameter');
         return;
       }
+
+      const transport = sessions.get(sessionId);
+      if (!transport) {
+        res.status(404).send(`No active SSE connection found for session: ${sessionId}`);
+        return;
+      }
+
       await transport.handlePostMessage(req, res);
     });
 
