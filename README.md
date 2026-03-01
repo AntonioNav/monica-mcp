@@ -46,15 +46,22 @@ MONICA_TOKEN_TYPE=bearer
 MONICA_USER_TOKEN=optional-legacy-user-token
 # Optional pino log level (fatal|error|warn|info|debug|trace|silent)
 LOG_LEVEL=info
+# Transport type: stdio (default) or sse
+MCP_TRANSPORT=stdio
+# Port for SSE transport (default 3000)
+MCP_PORT=3000
+# Endpoint for SSE transport (default /sse)
+MCP_SSE_ENDPOINT=/sse
 ```
 
 ## Running the server
 - **Develop:** `npm run dev`
 - **Type-check:** `npm run typecheck`
 - **Build:** `npm run build`
-- **Start (compiled):** `npm run start`
+- **Start (compiled stdio):** `npm run start`
+- **Start (SSE/HTTP):** `npm run server`
 
-The `dev` script launches the MCP server over stdio with live reload for local testing (e.g. using `mcp-cli`).
+The `dev` script launches the MCP server over stdio with live reload for local testing (e.g. using `mcp-cli`). The `server` script launches the server in SSE mode, ideal for remote access.
 
 ## Claude Desktop integration
 Add the provider to your Claude Desktop `~/.claude-desktop/config.json` (or the equivalent per-platform path):

@@ -1,5 +1,8 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
+import express from 'express';
+import cors from 'cors';
 import { appConfig } from './config.js';
 import { logger } from './logger.js';
 import { MonicaClient } from './client/MonicaClient.js';
@@ -24,22 +27,45 @@ async function main() {
   registerTools({ server, client: monicaClient, logger });
   registerResources({ server, client: monicaClient, logger });
 
-  const transport = new StdioServerTransport();
-  await server.connect(transport);
+  if (appConfig.transportType === 'sse') {
+    const app = express();
+    app.use(cors());
 
-  logger.info('Monica CRM MCP server connected. Awaiting requests...');
+    let transport: SSEServerTransport | undefined;
 
-  process.on('SIGINT', async () => {
-    logger.info('Received SIGINT, shutting down Monica MCP server.');
+    app.get(appConfig.sseEndpoint, async (req, res) => {
+      transport = new SSEServerTransport('/messages', res);
+      await server.connect(transport);
+      logger.info(`New SSE connection established at ${appConfig.sseEndpoint}`);
+    });
+
+    app.post('/messages', async (req, res) => {
+      if (!transport) {
+        res.status(400).send('No active SSE connection');
+        return;
+      }
+      await transport.handlePostMessage(req, res);
+    });
+
+    app.listen(appConfig.port, () => {
+      logger.info(`Monica CRM MCP server (SSE) running on port ${appConfig.port}`);
+      logger.info(`SSE endpoint: ${appConfig.sseEndpoint}`);
+      logger.info(`Message endpoint: /messages`);
+    });
+  } else {
+    const transport = new StdioServerTransport();
+    await server.connect(transport);
+    logger.info('Monica CRM MCP server (Stdio) connected. Awaiting requests...');
+  }
+
+  const shutdown = async () => {
+    logger.info('Shutting down Monica MCP server...');
     await server.close();
     process.exit(0);
-  });
+  };
 
-  process.on('SIGTERM', async () => {
-    logger.info('Received SIGTERM, shutting down Monica MCP server.');
-    await server.close();
-    process.exit(0);
-  });
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
 }
 
 main().catch((error) => {

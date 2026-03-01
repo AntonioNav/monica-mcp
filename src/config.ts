@@ -18,7 +18,10 @@ const envSchema = z.object({
   MONICA_TOKEN_TYPE: z.enum(['bearer', 'apiKey', 'legacy']).optional(),
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
-    .default('info')
+    .default('info'),
+  MCP_TRANSPORT: z.enum(['stdio', 'sse']).default('stdio'),
+  MCP_PORT: z.coerce.number().default(3000),
+  MCP_SSE_ENDPOINT: z.string().default('/sse')
 });
 
 const parsed = envSchema.safeParse({
@@ -38,7 +41,10 @@ const parsed = envSchema.safeParse({
     | 'debug'
     | 'trace'
     | 'silent'
-    | undefined) ?? 'info'
+    | undefined) ?? 'info',
+  MCP_TRANSPORT: (process.env.MCP_TRANSPORT as 'stdio' | 'sse' | undefined) ?? 'stdio',
+  MCP_PORT: process.env.MCP_PORT,
+  MCP_SSE_ENDPOINT: process.env.MCP_SSE_ENDPOINT
 });
 
 if (!parsed.success) {
@@ -56,6 +62,9 @@ export interface AppConfig {
   tokenType: TokenType;
   userToken?: string;
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
+  transportType: 'stdio' | 'sse';
+  port: number;
+  sseEndpoint: string;
 }
 
 const inferredTokenType: TokenType =
@@ -72,5 +81,8 @@ export const appConfig: AppConfig = {
   token: parsed.data.MONICA_API_TOKEN,
   tokenType: inferredTokenType,
   userToken: parsed.data.MONICA_USER_TOKEN,
-  logLevel: parsed.data.LOG_LEVEL
+  logLevel: parsed.data.LOG_LEVEL,
+  transportType: parsed.data.MCP_TRANSPORT,
+  port: parsed.data.MCP_PORT,
+  sseEndpoint: parsed.data.MCP_SSE_ENDPOINT
 };
